@@ -1,0 +1,31 @@
+{% extends "layouts/base.njk" %}
+
+{% block body %}
+{% include "partials/banners.njk" %}
+
+<section class="section section_tight">
+  <div class="container">
+    <h1 class="page_title">商品列表</h1>
+    <p class="muted">{% if items.length %}共 {{ items.length }} 件商品{% else %}暂无商品{% endif %}</p>
+
+    <ul class="product_list">
+      {% for p in items %}
+      <li class="product_row">
+        <div>
+          <a class="product_name" href="/products/{{ p.id }}">{{ p.name }}</a>
+          <p class="muted small">{{ p.summary }}</p>
+          <p class="tag_row">
+            {% for t in p.tags %}
+            <span class="tag">{{ t }}</span>
+            {% endfor %}
+          </p>
+        </div>
+        <div class="product_meta">
+          <span class="product_price">{{ p.price | currency }}</span>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

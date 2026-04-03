@@ -1,0 +1,38 @@
+{% extends "layouts/base.njk" %}
+
+{% block body %}
+<section class="section section_tight">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="/products">商品</a>
+      <span aria-hidden="true"> / </span>
+      <span>{{ product.name }}</span>
+    </nav>
+
+    <article class="detail">
+      <h1 class="page_title">{{ product.name }}</h1>
+      <p class="detail_price">{{ product.price | currency }}</p>
+      <p class="detail_summary">{{ product.summary }}</p>
+      <p class="tag_row">
+        {% for t in product.tags %}
+        <span class="tag">{{ t }}</span>
+        {% endfor %}
+      </p>
+    </article>
+
+    {% if related and related.length %}
+    <section class="related" aria-label="相关推荐">
+      <h2 class="section_title">你可能还喜欢</h2>
+      <div class="card_grid">
+        {% for p in related %}
+        <article class="card">
+          <h3 class="card_title"><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
+          <p class="card_price">{{ p.price | currency }}</p>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

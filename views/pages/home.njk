@@ -1,0 +1,41 @@
+{% extends "layouts/base.njk" %}
+
+{% block body %}
+{% include "partials/banners.njk" %}
+
+<section class="hero">
+  <div class="container">
+    <h1 class="hero_title">服务端渲染 + 模板引擎</h1>
+    <p class="hero_lead">
+      使用 <strong>Nunjucks</strong>（Mozilla）：布局继承、include、条件与循环、自定义过滤器，语法风格与 Liquid 相近。
+    </p>
+    <div class="hero_actions">
+      <a class="button" href="/products">浏览商品</a>
+      <a class="button button_ghost" href="/bff/products" target="_blank" rel="noopener">查看 BFF JSON</a>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    <h2 class="section_title">精选商品</h2>
+    <p class="muted">数据由服务端聚合后传入模板（模拟 BFF 为页面组装视图模型）。</p>
+    <div class="card_grid">
+      {% for p in featured %}
+      <article class="card">
+        <h3 class="card_title"><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
+        <p class="card_price">{{ p.price | currency }}</p>
+        <p class="muted small">{{ p.summary | truncateWords(12) }}</p>
+        <p class="tag_row">
+          {% for t in p.tags %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </p>
+      </article>
+      {% else %}
+      <p>暂无精选商品。</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endblock %}
