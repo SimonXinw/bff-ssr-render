@@ -1,5 +1,5 @@
 /**
- * 模板工作室可编辑清单：id 稳定，用于 IndexedDB 键与预览 mock 映射
+ * 模板工作室可编辑清单：id 稳定，与 data/studio/template-drafts.json 的 drafts 键、预览 mock 一致
  */
 export const EDITABLE_TEMPLATES = [
   {

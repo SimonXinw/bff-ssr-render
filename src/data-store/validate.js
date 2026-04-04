@@ -1,5 +1,5 @@
 /**
- * 校验 data/*.json 写入前的结构（演示级，非完整 JSON Schema）
+ * 校验 data/content/*.json 写入前的结构（演示级，非完整 JSON Schema）
  */
 export const validateProductsPayload = (body) => {
   if (!Array.isArray(body)) {

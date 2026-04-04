@@ -67,13 +67,7 @@ export const createApp = (options = {}) => {
   app.use(express.urlencoded({ extended: true }));
   app.use(express.json());
 
-  const dataStoreWriteAllowed =
-    isDev || process.env.ALLOW_DATA_STORE_WRITE === "1";
-
-  app.use(
-    "/api/data/store",
-    createDataStoreApiRouter({ allowWrite: dataStoreWriteAllowed }),
-  );
+  app.use("/api/data/store", createDataStoreApiRouter());
 
   const templateStudioApiRouter = createTemplateStudioApiRouter({ viewsDir });
   const adminRouter = createAdminRouter({ publicDir });

@@ -8,7 +8,7 @@
       <li><strong>SSR</strong>：Node 端用 EJS 拼 HTML 再返回，首屏不依赖浏览器再打一轮接口。</li>
       <li><strong>BFF</strong>：<code>/bff/*</code> 返回 JSON，演示「给前端用的聚合接口」；当前与 SSR 共用 <code>src/services/</code>，便于对照。</li>
       <li><strong>EJS</strong>：模板在 <code>views/</code>；<code>express-ejs-layouts</code> 把页面正文注入布局 <code>&lt;%- body %&gt;</code>；片段用 <code>include</code>。</li>
-      <li><strong>数据源</strong>：商品与横幅在仓库 <code>data/*.json</code>；SSR 与 BFF 经 <code>catalog</code> / <code>promotions</code> 读同一文件。</li>
+      <li><strong>数据源</strong>：商品与横幅在 <code>data/content/*.json</code>；SSR 与 BFF 经 <code>catalog</code> / <code>promotions</code> 读同一目录。</li>
       <li><strong>模板工作室 / 数据源页</strong>（开发默认开管理端）：<code>/admin/templates</code> 改 EJS；<code>/admin/datasource</code> 改 JSON 并预览 SSR（详见下文）。</li>
     </ul>
 
@@ -26,8 +26,6 @@
       <li><code>PORT</code>：HTTP 端口。</li>
       <li><code>NODE_ENV=production</code>：视图缓存、错误页脱敏。</li>
       <li><code>TEMPLATE_STUDIO=1</code>：在生产也挂载工作室（<code>/admin/*</code>、<code>/api/templates/*</code>）。</li>
-      <li><code>ALLOW_TEMPLATE_PUBLISH=1</code>：允许工作室写回 <code>views/</code>（慎用）。</li>
-      <li><code>ALLOW_DATA_STORE_WRITE=1</code>：生产环境允许通过 API 写回 <code>data/*.json</code>；开发模式默认可写。</li>
     </ul>
 
     <h2 class="section_title">4. 建议浏览顺序</h2>
@@ -37,32 +35,33 @@
       <li><a href="/products">商品列表</a> → 进入某一 <strong>详情</strong>。</li>
       <li>新标签打开 <a href="/bff/products" target="_blank" rel="noopener"><code>GET /bff/products</code></a>，对比列表数据形态。</li>
       <li><a href="/demo/form">表单演示</a>：<code>?q=</code> 与 POST，观察 SSR 回显。</li>
-      <li>（工作室开启时）<a href="/admin/templates"><code>/admin/templates</code></a> 模板工作室；<a href="/admin/datasource"><code>/admin/datasource</code></a> 编辑 <code>data/*.json</code>（有写权限时约 0.5s 停手自动保存，可手动保存），右侧预览会拉最新 HTML 并优先只更新各 iframe 内 <code>#main</code>。</li>
-      <li>任意 SSR 页顶栏在管理端开启时会出现 <strong>模板工作室</strong>、<strong>数据源</strong> 入口（与 <code>app.locals.templateStudioEnabled</code> 一致）。</li>
+      <li>（工作室开启时）<a href="/admin/templates"><code>/admin/templates</code></a> 模板工作室（草稿 <code>data/studio/template-drafts.json</code>）；<a href="/admin/datasource"><code>/admin/datasource</code></a> 编辑 <code>data/content/*.json</code>（约 0.5s 停手自动保存，可手动保存），右侧预览会拉最新 HTML 并优先只更新各 iframe 内 <code>#main</code>。</li>
+      <li>任意 SSR 页顶栏在管理端开启时会出现 <strong>模板工作室</strong>、<strong>数据源</strong> 入口（与每请求写入的 <code>res.locals.templateStudioEnabled</code> 一致）。</li>
     </ol>
 
     <h2 class="section_title">5. 路由速查</h2>
     <p><strong>SSR：</strong><code>/guide</code>、<code>/</code>、<code>/products</code>、<code>/products/:id</code>、<code>/about</code>、<code>/demo/form</code>。</p>
     <p><strong>BFF：</strong><code>GET /bff/home</code>、<code>/bff/products</code>、<code>/bff/products/:id</code>。</p>
-    <p><strong>数据源（始终）：</strong><code>GET /api/data/store/meta</code>、<code>/api/data/store/products</code>、<code>/api/data/store/banners</code>；写回对应 <code>PUT</code> 在生产需 <code>ALLOW_DATA_STORE_WRITE=1</code>。磁盘文件：<code>data/products.json</code>、<code>data/banners.json</code>。</p>
-    <p><strong>工作室（开启时）：</strong><code>GET /admin/templates</code>、<code>GET /admin/datasource</code>；API <code>/api/templates/registry</code>、<code>…/source</code>、<code>POST …/preview</code>、<code>POST …/:id/publish</code>（发布需 <code>ALLOW_TEMPLATE_PUBLISH=1</code>）。</p>
+    <p><strong>数据源（始终）：</strong><code>GET /api/data/store/meta</code>、<code>/api/data/store/products</code>、<code>/api/data/store/banners</code>；写回对应 <code>PUT</code>（默认可写）。磁盘：<code>data/content/products.json</code>、<code>data/content/banners.json</code>。</p>
+    <p><strong>工作室（开启时）：</strong><code>GET /admin/templates</code>、<code>GET /admin/datasource</code>；API <code>/api/templates/registry</code>、<code>GET …/:id/source</code>（<code>?published=1</code> 强制已发布稿）、<code>PUT …/:id/draft</code>、<code>DELETE …/:id/draft</code>、<code>POST …/preview</code>、<code>POST …/:id/publish</code>（写 <code>views/</code> 并清草稿）。</p>
 
     <h2 class="section_title">6. 入口文件</h2>
     <ul>
-      <li><code>src/app.js</code> — <code>createApp()</code>，不含 <code>listen</code>；并设置 <code>app.locals.templateStudioEnabled</code> 供顶栏是否显示管理端链接。</li>
+      <li><code>src/app.js</code> — <code>createApp()</code>，不含 <code>listen</code>；中间件写入 <code>res.locals.templateStudioEnabled</code> 供顶栏是否显示管理端链接。</li>
       <li><code>src/server.js</code> — <code>createApp()</code> + <code>listen(PORT)</code>。</li>
     </ul>
 
     <h2 class="section_title">7. 模板与数据源</h2>
     <ul>
-      <li><strong>模板工作室：</strong><code>public/admin/studio.html</code> + <code>js/studio-app.js</code> 等；路由 <code>src/routes/admin/template.route.js</code>；API <code>src/routes/api/template-studio.router.js</code>。预览在服务端执行 EJS，结果写入 <code>iframe.srcdoc</code>（整份预览文档替换；模板结构各异，未做固定 DOM 差量更新）。</li>
+      <li><strong>模板工作室：</strong><code>public/admin/studio.html</code> + <code>js/studio-app.js</code> 等；草稿落盘 <code>data/studio/template-drafts.json</code>（<code>PUT/DELETE /api/templates/:id/draft</code>）；发布写 <code>views/</code>。预览 <code>POST /api/templates/preview</code>，双缓冲 iframe 写入 <code>srcdoc</code> 减轻白屏闪烁（数据源页是只改 <code>#main</code>）。</li>
       <li><strong>数据源页：</strong><code>public/admin/datasource.html</code> + <code>js/datasource-app.js</code>；路由 <code>src/routes/admin/datasource.route.js</code>；HTTP <code>src/routes/api/data-store.router.js</code>；读写 <code>src/data-store/json-files.js</code>、校验 <code>validate.js</code>。防抖间隔见脚本内 <code>AUTO_SAVE_DEBOUNCE_MS</code>（默认约 500ms）。</li>
       <li>业务层 <code>catalog</code> / <code>promotions</code> 只读 JSON，实现模板与展示数据分离；勿对公网暴露未鉴权的管理端。</li>
       <li>顶栏导航片段：<code>views/partials/header.ejs</code>。</li>
     </ul>
 
-    <h2 class="section_title">8. 部署</h2>
-    <p>根目录 <code>Dockerfile</code>（Node 22 + pnpm），<code>CMD node src/server.js</code>。Railway 等平台注入 <code>PORT</code> 即可。完整说明见 README。</p>
+    <h2 class="section_title">8. 部署与权限</h2>
+    <p>根目录 <code>Dockerfile</code>（Node 22 + pnpm）：构建阶段 <code>chown -R node:node /app</code>，并对 <code>data/</code>、<code>views/</code> 做 <code>chmod u+rwX</code>，保证进程用户 <code>node</code>（uid 通常 1000）可读写业务 JSON、模板草稿与发布 EJS。生产需工作室时设 <code>TEMPLATE_STUDIO=1</code>。</p>
+    <p class="muted">若用空数据卷挂载覆盖 <code>/app/data</code>，镜像内赋权作用不到卷内文件，须在平台上把卷属主设为 uid 1000 或配置等价 fsGroup。细节与检查清单见 README「Railway / Docker」。</p>
 
     <h2 class="section_title">9. 代码地图</h2>
     <ul>

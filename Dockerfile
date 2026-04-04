@@ -10,11 +10,17 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 
-# 进程以非 root 用户 node 运行（node 官方镜像内置，uid 通常为 1000）。
-# COPY 进来的文件默认属主为 root，若不 chown，node 可能无法读全量文件或写 data/。
-# mkdir -p：保证 data 目录存在（仓库若未提交空目录时仍有挂载点）。
-# 若编排里用空卷覆盖 /app/data，需在卷或 securityContext/fsGroup 上让 uid 1000 可写，仅靠本镜像无法覆盖卷属主。
-RUN mkdir -p /app/data && chown -R node:node /app
+# 进程以非 root 用户 node 运行（node 官方镜像内置，uid / gid 通常为 1000）。
+# 管理端开启时会写磁盘：
+#   - data/content/*.json（数据源页）
+#   - data/studio/template-drafts.json（模板草稿）
+#   - views/**/*.ejs（模板发布）
+# COPY 默认属主 root；须把整个工作区交给 node，并对上述目录显式 u+rwX，避免 umask/层叠权限导致线上写入失败。
+# 若云平台用「空卷」挂载覆盖 /app/data（或子路径），镜像里的 chown 作用不到卷内文件，须在平台上将卷属主设为 uid 1000，
+# 或使用 fsGroup / securityContext（K8s）等，使容器内 node 可写。
+RUN mkdir -p /app/data/content /app/data/studio && \
+    chown -R node:node /app && \
+    chmod -R u+rwX /app/data /app/views
 
 USER node
 

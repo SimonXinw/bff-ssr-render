@@ -16,7 +16,7 @@
 | `/` | `createPageRouter()` → `pages/index.js` |
 | `/bff` | `createBffRouter()` |
 | `/admin` | `createAdminRouter()` → `admin/index.js`（工作室开启时；含模板与数据源页） |
-| `/api/data/store` | `createDataStoreApiRouter()`（**始终挂载**：读 JSON；写回受 `ALLOW_DATA_STORE_WRITE` / 开发模式控制） |
+| `/api/data/store` | `createDataStoreApiRouter()`（**始终挂载**：读 / 写 JSON） |
 | `/api/templates` | `createTemplateStudioApiRouter()`（工作室开启时） |
 
 ## 新增 SSR 页面
@@ -33,6 +33,7 @@
 ## 管理端静态资源
 
 - 模板工作室：`public/admin/studio.html` + `public/admin/js/*`，由 **`admin/template.route.js`** → **`GET /admin/templates`**。
-- 数据源：`public/admin/datasource.html`，由 **`admin/datasource.route.js`** → **`GET /admin/datasource`**；配套 REST **`api/data-store.router.js`**（前缀 `/api/data/store`），磁盘目录见仓库 **`data/`**。
+- 数据源：`public/admin/datasource.html`，由 **`admin/datasource.route.js`** → **`GET /admin/datasource`**；配套 REST **`api/data-store.router.js`**（前缀 `/api/data/store`），JSON 见 **`data/content/`**。
+- 模板草稿：`data/studio/template-drafts.json`，经 **`api/template-studio.router.js`** 的 **`PUT/DELETE /api/templates/:id/draft`**。
 
 `express.static` 仍会提供同目录下其它静态 URL（如 `/admin/js/...`）。

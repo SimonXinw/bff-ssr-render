@@ -64,7 +64,27 @@
       transform: scale(var(--studio-zoom)); transform-origin: top left;
       width: calc(100% / var(--studio-zoom)); min-height: 400px;
     }
-    .studio_preview_inner iframe { width: 100%; min-height: 520px; border: 1px solid #30363d; border-radius: 8px; background: #fff; }
+    /* 双 iframe：在「背面」iframe 写完 srcdoc 并 load 后再切换显示，避免像数据源页那样整页替换 srcdoc 时的白屏闪一下 */
+    .studio_preview_stack {
+      position: relative;
+      width: 100%;
+      min-height: 520px;
+    }
+    .studio_preview_stack iframe {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      min-height: 520px;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      background: #fff;
+      box-sizing: border-box;
+    }
+    .studio_preview_stack iframe.is_preview_hidden {
+      visibility: hidden;
+      pointer-events: none;
+    }
     .studio_preview_col.is_fullscreen { position: fixed; inset: 0; z-index: 50; background: #0d1117; }
     .studio_preview_col.is_fullscreen .studio_preview_wrap { flex: 1; }
     .studio_status { font-size: 0.8125rem; color: #8b949e; max-width: 36rem; }
@@ -84,8 +104,8 @@
         </button>
       </div>
     </label>
-    <button type="button" class="studio_btn studio_btn_primary" id="btn_save_draft">保存草稿（浏览器）</button>
-    <button type="button" class="studio_btn" id="btn_reload_disk">从磁盘重新加载</button>
+    <button type="button" class="studio_btn studio_btn_primary" id="btn_save_draft">保存草稿（服务端 JSON）</button>
+    <button type="button" class="studio_btn" id="btn_reload_disk">丢弃草稿并从 views 加载</button>
     <button type="button" class="studio_btn studio_btn_primary" id="btn_publish" hidden>发布到 views</button>
     <span class="studio_status" id="status_line" aria-live="polite"></span>
   </header>
@@ -93,7 +113,7 @@
     <div class="studio_editor_col">
       <div class="studio_subbar">
         <span>编辑器（Monaco）</span>
-        <span class="studio_hint">草稿在 IndexedDB（public/admin/js/idb-draft-store.js），与磁盘独立。</span>
+        <span class="studio_hint">草稿落盘 data/studio/template-drafts.json；停手约 0.5s 自动保存。发布写入 views/ 并清除该模板草稿。</span>
       </div>
       <div id="editor_mount"></div>
     </div>
@@ -108,7 +128,10 @@
       </div>
       <div class="studio_preview_wrap" id="preview_wrap">
         <div class="studio_preview_inner">
-          <iframe id="preview_iframe" title="模板预览"></iframe>
+          <div class="studio_preview_stack">
+            <iframe id="preview_iframe_a" class="studio_preview_frame" title="模板预览"></iframe>
+            <iframe id="preview_iframe_b" class="studio_preview_frame is_preview_hidden" title="模板预览（缓冲）" aria-hidden="true"></iframe>
+          </div>
         </div>
       </div>
     </div>

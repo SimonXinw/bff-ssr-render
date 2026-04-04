@@ -1,5 +1,5 @@
 /**
- * 活动横幅：数据来自 data/banners.json
+ * 活动横幅：数据来自 data/content/banners.json
  */
 import { readBannersRaw } from "../data-store/json-files.js";
 

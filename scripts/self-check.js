@@ -117,6 +117,57 @@ const fetchResponse = (port, pathname, headers = {}) =>
     req.end();
   });
 
+const requestJsonBody = (port, pathname, method, bodyObj) =>
+  new Promise((resolve, reject) => {
+    const body = JSON.stringify(bodyObj);
+    const req = http.request(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path: pathname,
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({
+            statusCode: res.statusCode,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+
+    req.on("error", reject);
+    req.write(body);
+    req.end();
+  });
+
+const requestNoBodyMethod = (port, pathname, method) =>
+  new Promise((resolve, reject) => {
+    const req = http.request(
+      { hostname: "127.0.0.1", port, path: pathname, method },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({
+            statusCode: res.statusCode,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+
+    req.on("error", reject);
+    req.end();
+  });
+
 const integrationCheck = async () => {
   const { createApp } = await import("../src/app.js");
   const app = createApp({ isDev: true, noCache: true });
@@ -152,14 +203,44 @@ const integrationCheck = async () => {
     assert.ok(Array.isArray(storeProducts), "GET /api/data/store/products 应为 JSON 数组");
     assert.ok(
       storeProducts.some((p) => p && p.id === "sku-1001"),
-      "数据源应包含 sku-1001（与 data/products.json 一致）",
+      "数据源应包含 sku-1001（与 data/content/products.json 一致）",
     );
 
     const storeMetaRaw = await fetchText(port, "/api/data/store/meta");
     const storeMeta = JSON.parse(storeMetaRaw);
+    assert.ok(storeMeta.writeAllowed === true, "GET /api/data/store/meta 应允许写回");
+
+    const draftTemplateId = "page-error";
+    const putDraft = await requestJsonBody(
+      port,
+      `/api/templates/${encodeURIComponent(draftTemplateId)}/draft`,
+      "PUT",
+      { source: "<p>self-check-draft</p>" },
+    );
+    assert.ok(putDraft.statusCode === 200, "PUT /api/templates/:id/draft 应 200");
+    const srcDrafted = JSON.parse(
+      (await fetchResponse(port, `/api/templates/${encodeURIComponent(draftTemplateId)}/source`))
+        .body,
+    );
+    assert.ok(srcDrafted.fromDraft, "存在草稿时 GET source 应 fromDraft: true");
     assert.ok(
-      typeof storeMeta.writeAllowed === "boolean",
-      "GET /api/data/store/meta 应含 writeAllowed",
+      String(srcDrafted.source).includes("self-check-draft"),
+      "GET source 应返回草稿内容",
+    );
+    const delDraft = await requestNoBodyMethod(
+      port,
+      `/api/templates/${encodeURIComponent(draftTemplateId)}/draft`,
+      "DELETE",
+    );
+    assert.ok(delDraft.statusCode === 200, "DELETE /api/templates/:id/draft 应 200");
+    const srcAfterDel = JSON.parse(
+      (await fetchResponse(port, `/api/templates/${encodeURIComponent(draftTemplateId)}/source`))
+        .body,
+    );
+    assert.ok(!srcAfterDel.fromDraft, "删草稿后 GET source 应来自 views");
+    assert.ok(
+      !String(srcAfterDel.source).includes("self-check-draft"),
+      "删草稿后不应残留自测正文",
     );
 
     const prodApp = createApp({

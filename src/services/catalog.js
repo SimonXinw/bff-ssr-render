@@ -1,5 +1,5 @@
 /**
- * 商品目录：数据来自 data/products.json（与模板、管理端数据源编辑共用）
+ * 商品目录：数据来自 data/content/products.json（与模板预览、管理端数据源编辑共用）
  */
 import { readProductsRaw } from "../data-store/json-files.js";
 

@@ -277,7 +277,7 @@ const main = async () => {
     $("btn_save_banners").disabled = !canWrite;
 
     if (!canWrite) {
-      setStatus("当前环境禁止写回 JSON（生产需 ALLOW_DATA_STORE_WRITE=1）");
+      setStatus("服务端未允许写回 JSON（请检查 /api/data/store/meta）");
     }
 
     await loadAll();

@@ -1,18 +1,15 @@
 /**
- * 模板工作室 SPA 逻辑：选模板、IndexedDB 草稿、Monaco/文本框、预览 iframe。
+ * 模板工作室 SPA：选模板、服务端 JSON 草稿（data/studio/template-drafts.json）、Monaco/文本框、预览 iframe。
  * 配套 HTML：/admin/studio.html；API：/api/templates/*
  *
- * 预览：每次 POST /api/templates/preview 得到 HTML 后整份写入 iframe.srcdoc（见 toSrcDoc）。
- * 与 React 局部更新不同；且各模板结构不统一，无法像数据源页那样稳定地只 patch #main。
- * 若要更轻：可让 API 只返回片段 + 固定外壳（仍是一次替换整份 srcdoc，但体积更小）。
+ * 预览：POST /api/templates/preview；双缓冲 iframe 在背面写入 srcdoc，load 后再切换显示（减轻整文档替换的白屏闪；数据源页是改 #main 故更稳）。
+ * 草稿：PUT /api/templates/:id/draft（防抖落盘）；加载时 GET /source 优先草稿，否则 views 已发布稿。
  */
-import { del, get, set } from "./idb-draft-store.js";
-
 import { getDefaultSource } from "./studio-defaults.js";
 
-const draftKey = (id) => `bff-ssr-template-draft:${id}`;
-
 const $ = (sel) => document.querySelector(sel);
+
+const DRAFT_SAVE_DEBOUNCE_MS = 500;
 
 const setStatus = (msg, isErr = false) => {
   const el = $("#status_line");
@@ -34,6 +31,11 @@ const toSrcDoc = (htmlFragment) => {
 let currentTemplateId = null;
 let publishAllowed = false;
 let previewTimer = null;
+let draftSaveTimer = null;
+/** 单调递增：丢弃过期的 fetch / load 回调，避免乱序切换画面 */
+let previewEpoch = 0;
+/** 当前可见的预览 iframe 下标 0 = a，1 = b */
+let previewFrontIndex = 0;
 let editorApi = null;
 let templateRegistry = [];
 let tplMenuEl = null;
@@ -150,9 +152,30 @@ const schedulePreview = () => {
   previewTimer = setTimeout(() => runPreview(), 450);
 };
 
-const fetchDiskSource = async (id) => {
+const flushDraftSaveTimer = () => {
+  if (draftSaveTimer) {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = null;
+  }
+};
+
+const scheduleSaveDraft = () => {
+  if (!currentTemplateId || !editorApi) {
+    return;
+  }
+
+  flushDraftSaveTimer();
+  draftSaveTimer = setTimeout(() => {
+    draftSaveTimer = null;
+    saveDraftToServer({ silent: true });
+  }, DRAFT_SAVE_DEBOUNCE_MS);
+};
+
+const fetchPublishedSource = async (id) => {
   try {
-    const res = await fetch(`/api/templates/${encodeURIComponent(id)}/source`);
+    const res = await fetch(
+      `/api/templates/${encodeURIComponent(id)}/source?published=1`,
+    );
 
     if (!res.ok) {
       return "";
@@ -165,51 +188,130 @@ const fetchDiskSource = async (id) => {
   }
 };
 
+const fetchEffectiveSource = async (id) => {
+  try {
+    const res = await fetch(`/api/templates/${encodeURIComponent(id)}/source`);
+
+    if (!res.ok) {
+      return { source: "", fromDraft: false };
+    }
+
+    const data = await res.json();
+    return {
+      source: typeof data.source === "string" ? data.source : "",
+      fromDraft: Boolean(data.fromDraft),
+    };
+  } catch {
+    return { source: "", fromDraft: false };
+  }
+};
+
 const resolveEditorSource = (id, diskText) => {
   const trimmed = (diskText || "").trim();
   const fallback = getDefaultSource(id);
 
   if (trimmed) {
-    return { text: diskText, hint: "已从磁盘加载" };
+    return { text: diskText, hint: "已从已发布 views 加载" };
   }
 
   if (fallback) {
     return {
       text: fallback,
-      hint: "磁盘为空或接口不可用，已填入内置演示模板（与 views 一致，可改、可预览）",
+      hint: "磁盘为空或接口不可用，已填入内置演示模板（可改、可预览；保存草稿会写入 data/studio/）",
     };
   }
 
   return { text: "", hint: "无可用内容（可粘贴模板）" };
 };
 
+const saveDraftToServer = async (options = {}) => {
+  const { silent = false } = options;
+
+  if (!currentTemplateId || !editorApi) {
+    return;
+  }
+
+  const source = editorApi.getValue();
+
+  try {
+    const res = await fetch(
+      `/api/templates/${encodeURIComponent(currentTemplateId)}/draft`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ source }),
+      },
+    );
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      setStatus(data.error || "草稿保存失败", true);
+      return;
+    }
+
+    if (!silent) {
+      setStatus(`草稿已写入 data/studio/template-drafts.json（${data.updatedAt || "ok"}）`);
+    }
+  } catch (err) {
+    setStatus(`草稿保存失败：${String(err.message || err)}`, true);
+  }
+};
+
+const deleteDraftOnServer = async (id) => {
+  const res = await fetch(`/api/templates/${encodeURIComponent(id)}/draft`, {
+    method: "DELETE",
+  });
+
+  return res.ok;
+};
+
+const getPreviewIframes = () => [$("#preview_iframe_a"), $("#preview_iframe_b")];
+
 /**
- * 首次进入或某条草稿为空时：拉磁盘 + 内置默认，写入 IndexedDB，便于离线/慢网也能读。
+ * 在「背面」iframe 设置 srcdoc，待 load 后再显示，避免直接改可见 iframe 时的白屏闪烁。
  */
-const seedIndexedDbDrafts = async (templates) => {
-  await Promise.all(
-    templates.map(async (t) => {
-      const key = draftKey(t.id);
-      const existing = await get(key);
+const applyPreviewSrcdoc = (srcdoc, epoch) => {
+  const iframes = getPreviewIframes();
+  const backIdx = 1 - previewFrontIndex;
+  const back = iframes[backIdx];
 
-      if (existing && typeof existing.source === "string" && existing.source.trim() !== "") {
+  if (!back) {
+    return;
+  }
+
+  let done = false;
+
+  const finish = () => {
+    if (done || epoch !== previewEpoch) {
+      return;
+    }
+
+    done = true;
+    clearTimeout(fallbackTimer);
+    back.onload = null;
+
+    iframes.forEach((f, i) => {
+      if (!f) {
         return;
       }
 
-      const diskText = await fetchDiskSource(t.id);
-      const { text } = resolveEditorSource(t.id, diskText);
+      const show = i === backIdx;
+      f.classList.toggle("is_preview_hidden", !show);
 
-      if (!text.trim()) {
-        return;
+      if (show) {
+        f.removeAttribute("aria-hidden");
+      } else {
+        f.setAttribute("aria-hidden", "true");
       }
+    });
+    previewFrontIndex = backIdx;
+  };
 
-      await set(key, {
-        source: text,
-        updatedAt: Date.now(),
-        seeded: true,
-      });
-    }),
-  );
+  const fallbackTimer = setTimeout(finish, 2000);
+  back.onload = () => {
+    finish();
+  };
+  back.srcdoc = srcdoc;
 };
 
 const runPreview = async () => {
@@ -218,6 +320,7 @@ const runPreview = async () => {
   }
 
   const source = editorApi.getValue();
+  const epoch = ++previewEpoch;
 
   try {
     const res = await fetch("/api/templates/preview", {
@@ -227,34 +330,43 @@ const runPreview = async () => {
     });
     const data = await res.json();
 
+    if (epoch !== previewEpoch) {
+      return;
+    }
+
     if (!data.ok) {
       setStatus(`预览错误：${data.message || "unknown"}`, true);
       return;
     }
 
     setStatus("预览已更新");
-    const iframe = $("#preview_iframe");
-    iframe.srcdoc = toSrcDoc(data.html);
+    applyPreviewSrcdoc(toSrcDoc(data.html), epoch);
   } catch (err) {
+    if (epoch !== previewEpoch) {
+      return;
+    }
+
     setStatus(`请求失败：${String(err.message || err)}`, true);
   }
 };
 
 const loadTemplate = async (id) => {
+  previewEpoch += 1;
   currentTemplateId = id;
   setTriggerLabel(id);
   highlightCurrentMenuItem();
-  const draft = await get(draftKey(id));
 
-  if (draft && typeof draft.source === "string" && draft.source.trim() !== "") {
-    editorApi.setValue(draft.source);
+  const eff = await fetchEffectiveSource(id);
+
+  if (eff.source.trim() !== "") {
+    editorApi.setValue(eff.source);
     setStatus(
-      draft.seeded
-        ? "已从 IndexedDB 读取（含首次自动同步的模板）"
-        : "已从 IndexedDB 读取草稿",
+      eff.fromDraft
+        ? "已从服务端草稿加载（data/studio/template-drafts.json）"
+        : "已从已发布 views 加载",
     );
   } else {
-    const diskText = await fetchDiskSource(id);
+    const diskText = await fetchPublishedSource(id);
     const { text, hint } = resolveEditorSource(id, diskText);
     editorApi.setValue(text);
     setStatus(hint, !text.trim());
@@ -301,6 +413,8 @@ const populateTemplateMenu = (templates) => {
       btn.textContent = t.label;
       btn.addEventListener("click", async () => {
         closeTplMenu();
+        flushDraftSaveTimer();
+        await saveDraftToServer({ silent: true });
         await loadTemplate(t.id);
       });
       li.appendChild(btn);
@@ -325,7 +439,10 @@ const mountTextareaEditor = (mount) => {
   ta.style.fontSize = "13px";
   ta.style.lineHeight = "1.45";
   mount.appendChild(ta);
-  ta.addEventListener("input", () => schedulePreview());
+  ta.addEventListener("input", () => {
+    schedulePreview();
+    scheduleSaveDraft();
+  });
   editorApi = {
     getValue: () => ta.value,
     setValue: (v) => {
@@ -363,7 +480,10 @@ const tryInitMonaco = async () => {
     fontSize: 13,
     tabSize: 2,
   });
-  ed.onDidChangeModelContent(() => schedulePreview());
+  ed.onDidChangeModelContent(() => {
+    schedulePreview();
+    scheduleSaveDraft();
+  });
   editorApi = {
     getValue: () => ed.getValue(),
     setValue: (v) => ed.setValue(v),
@@ -432,12 +552,8 @@ const main = async () => {
     setTriggerLabel(startId);
   }
 
-  setStatus("正在把模板同步到 IndexedDB（仅填空项）…");
-  await seedIndexedDbDrafts(reg.templates);
   setStatus("正在加载编辑器…");
-
   await initEditor();
-
   bindTplMenuOutsideClose();
 
   $("#tpl_trigger").addEventListener("click", (e) => {
@@ -450,16 +566,8 @@ const main = async () => {
   });
 
   $("#btn_save_draft").addEventListener("click", async () => {
-    if (!currentTemplateId) {
-      return;
-    }
-
-    await set(draftKey(currentTemplateId), {
-      source: editorApi.getValue(),
-      updatedAt: Date.now(),
-      seeded: false,
-    });
-    setStatus("草稿已写入 IndexedDB");
+    flushDraftSaveTimer();
+    await saveDraftToServer({ silent: false });
   });
 
   $("#btn_reload_disk").addEventListener("click", async () => {
@@ -467,11 +575,12 @@ const main = async () => {
       return;
     }
 
-    await del(draftKey(currentTemplateId));
-    const diskText = await fetchDiskSource(currentTemplateId);
+    flushDraftSaveTimer();
+    await deleteDraftOnServer(currentTemplateId);
+    const diskText = await fetchPublishedSource(currentTemplateId);
     const { text, hint } = resolveEditorSource(currentTemplateId, diskText);
     editorApi.setValue(text);
-    setStatus(`已丢弃草稿。${hint}`);
+    setStatus(`已丢弃服务端草稿。${hint}`);
     await runPreview();
   });
 
@@ -480,6 +589,8 @@ const main = async () => {
       return;
     }
 
+    flushDraftSaveTimer();
+    await saveDraftToServer({ silent: true });
     const source = editorApi.getValue();
 
     try {
@@ -495,8 +606,7 @@ const main = async () => {
         return;
       }
 
-      await del(draftKey(currentTemplateId));
-      setStatus(`已写入磁盘：${data.relPath}`);
+      setStatus(`已写入 views：${data.relPath}（服务端草稿已清除）`);
     } catch (err) {
       setStatus(String(err.message || err), true);
     }

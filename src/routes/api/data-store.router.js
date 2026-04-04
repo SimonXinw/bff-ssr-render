@@ -16,14 +16,13 @@ import {
  * 挂载前缀：/api/data/store
  *
  * GET：只读，供管理页加载与调试。
- * PUT：写回 data/*.json；生产环境需 ALLOW_DATA_STORE_WRITE=1（开发模式在挂载本路由时默认可写）。
+ * PUT：校验后写回 data/content/*.json。
  */
-export const createDataStoreApiRouter = (options) => {
-  const { allowWrite } = options;
+export const createDataStoreApiRouter = () => {
   const router = Router();
 
   router.get("/meta", (req, res) => {
-    res.json({ writeAllowed: Boolean(allowWrite) });
+    res.json({ writeAllowed: true });
   });
 
   router.get("/products", (req, res, next) => {
@@ -43,11 +42,6 @@ export const createDataStoreApiRouter = (options) => {
   });
 
   router.put("/products", (req, res) => {
-    if (!allowWrite) {
-      res.status(403).json({ error: "write_disabled" });
-      return;
-    }
-
     const msg = validateProductsPayload(req.body);
 
     if (msg) {
@@ -64,11 +58,6 @@ export const createDataStoreApiRouter = (options) => {
   });
 
   router.put("/banners", (req, res) => {
-    if (!allowWrite) {
-      res.status(403).json({ error: "write_disabled" });
-      return;
-    }
-
     const msg = validateBannersPayload(req.body);
 
     if (msg) {
