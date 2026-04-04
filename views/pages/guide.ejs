@@ -8,7 +8,8 @@
       <li><strong>SSR</strong>：Node 端用 EJS 拼 HTML 再返回，首屏不依赖浏览器再打一轮接口。</li>
       <li><strong>BFF</strong>：<code>/bff/*</code> 返回 JSON，演示「给前端用的聚合接口」；当前与 SSR 共用 <code>src/services/</code>，便于对照。</li>
       <li><strong>EJS</strong>：模板在 <code>views/</code>；<code>express-ejs-layouts</code> 把页面正文注入布局 <code>&lt;%- body %&gt;</code>；片段用 <code>include</code>。</li>
-      <li><strong>模板工作室</strong>（开发默认开）：<code>/admin/templates</code>，浏览器编辑 + 服务端预览（详见下文）。</li>
+      <li><strong>数据源</strong>：商品与横幅在仓库 <code>data/*.json</code>；SSR 与 BFF 经 <code>catalog</code> / <code>promotions</code> 读同一文件。</li>
+      <li><strong>模板工作室 / 数据源页</strong>（开发默认开管理端）：<code>/admin/templates</code> 改 EJS；<code>/admin/datasource</code> 改 JSON 并预览 SSR（详见下文）。</li>
     </ul>
 
     <h2 class="section_title">2. 本机命令</h2>
@@ -36,7 +37,8 @@
       <li><a href="/products">商品列表</a> → 进入某一 <strong>详情</strong>。</li>
       <li>新标签打开 <a href="/bff/products" target="_blank" rel="noopener"><code>GET /bff/products</code></a>，对比列表数据形态。</li>
       <li><a href="/demo/form">表单演示</a>：<code>?q=</code> 与 POST，观察 SSR 回显。</li>
-      <li>（工作室开启时）<a href="/admin/templates"><code>/admin/templates</code></a> 模板工作室；<a href="/admin/datasource"><code>/admin/datasource</code></a> 编辑 <code>data/*.json</code> 并与右侧 SSR 预览联动。</li>
+      <li>（工作室开启时）<a href="/admin/templates"><code>/admin/templates</code></a> 模板工作室；<a href="/admin/datasource"><code>/admin/datasource</code></a> 编辑 <code>data/*.json</code>（有写权限时约 0.5s 停手自动保存，可手动保存），右侧预览会拉最新 HTML 并优先只更新各 iframe 内 <code>#main</code>。</li>
+      <li>任意 SSR 页顶栏在管理端开启时会出现 <strong>模板工作室</strong>、<strong>数据源</strong> 入口（与 <code>app.locals.templateStudioEnabled</code> 一致）。</li>
     </ol>
 
     <h2 class="section_title">5. 路由速查</h2>
@@ -47,15 +49,16 @@
 
     <h2 class="section_title">6. 入口文件</h2>
     <ul>
-      <li><code>src/app.js</code> — <code>createApp()</code>，不含 <code>listen</code>。</li>
+      <li><code>src/app.js</code> — <code>createApp()</code>，不含 <code>listen</code>；并设置 <code>app.locals.templateStudioEnabled</code> 供顶栏是否显示管理端链接。</li>
       <li><code>src/server.js</code> — <code>createApp()</code> + <code>listen(PORT)</code>。</li>
     </ul>
 
     <h2 class="section_title">7. 模板与数据源</h2>
     <ul>
-      <li><strong>模板工作室：</strong><code>public/admin/studio.html</code> + <code>js/studio-app.js</code> 等；路由 <code>src/routes/admin/template.route.js</code>；API <code>src/routes/api/template-studio.router.js</code>。预览在服务端执行 EJS。</li>
-      <li><strong>数据源页：</strong><code>public/admin/datasource.html</code> + <code>js/datasource-app.js</code>；路由 <code>src/routes/admin/datasource.route.js</code>；HTTP <code>src/routes/api/data-store.router.js</code>；读写实现 <code>src/data-store/json-files.js</code>、校验 <code>validate.js</code>。</li>
+      <li><strong>模板工作室：</strong><code>public/admin/studio.html</code> + <code>js/studio-app.js</code> 等；路由 <code>src/routes/admin/template.route.js</code>；API <code>src/routes/api/template-studio.router.js</code>。预览在服务端执行 EJS，结果写入 <code>iframe.srcdoc</code>（整份预览文档替换；模板结构各异，未做固定 DOM 差量更新）。</li>
+      <li><strong>数据源页：</strong><code>public/admin/datasource.html</code> + <code>js/datasource-app.js</code>；路由 <code>src/routes/admin/datasource.route.js</code>；HTTP <code>src/routes/api/data-store.router.js</code>；读写 <code>src/data-store/json-files.js</code>、校验 <code>validate.js</code>。防抖间隔见脚本内 <code>AUTO_SAVE_DEBOUNCE_MS</code>（默认约 500ms）。</li>
       <li>业务层 <code>catalog</code> / <code>promotions</code> 只读 JSON，实现模板与展示数据分离；勿对公网暴露未鉴权的管理端。</li>
+      <li>顶栏导航片段：<code>views/partials/header.ejs</code>。</li>
     </ul>
 
     <h2 class="section_title">8. 部署</h2>
@@ -66,6 +69,7 @@
       <li><code>src/routes/README.md</code> — 路由命名与挂载约定。</li>
       <li><code>src/routes/pages/*.route.js</code> — 各 SSR 页。</li>
       <li><code>src/routes/bff.router.js</code> — BFF JSON。</li>
+      <li><code>src/data-store/</code> — 数据源 JSON 与校验。</li>
       <li><code>src/ejs-helpers.js</code> — <code>currency</code>、<code>truncateWords</code> 等 <code>app.locals</code>。</li>
     </ul>
   </div>
