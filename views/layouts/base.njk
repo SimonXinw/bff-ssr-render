@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title | default("BFF SSR 学习站") }} · BFF SSR</title>
+  <link rel="stylesheet" href="/css/main.css">
+</head>
+<body class="site">
+  {% include "partials/header.njk" %}
+
+  <main class="main" id="main">
+    {% block body %}{% endblock %}
+  </main>
+
+  {% include "partials/footer.njk" %}
+  <script src="/js/main.js" defer></script>
+</body>
+</html>

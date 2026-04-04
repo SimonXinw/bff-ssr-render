@@ -1,0 +1,127 @@
+import assert from "assert/strict";
+import http from "http";
+import path from "path";
+import { fileURLToPath } from "url";
+import nunjucks from "nunjucks";
+
+import { registerNunjucksFilters } from "../src/nunjucks-filters.js";
+import { listProducts, getProductById } from "../src/services/catalog.js";
+import { getActiveBanners } from "../src/services/promotions.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.join(__dirname, "..");
+const viewsDir = path.join(rootDir, "views");
+
+const compileTemplates = () => {
+  const env = nunjucks.configure(viewsDir, { autoescape: true, noCache: true });
+  registerNunjucksFilters(env);
+
+  const samples = [
+    {
+      name: "home",
+      file: "pages/home.njk",
+      ctx: {
+        title: "首页",
+        activeNav: "home",
+        banners: getActiveBanners(),
+        featured: listProducts().slice(0, 2),
+      },
+      expect: "服务端渲染",
+    },
+    {
+      name: "products",
+      file: "pages/products.njk",
+      ctx: {
+        title: "商品列表",
+        activeNav: "products",
+        banners: getActiveBanners(),
+        items: listProducts(),
+      },
+      expect: "商品列表",
+    },
+    {
+      name: "product-detail",
+      file: "pages/product-detail.njk",
+      ctx: {
+        title: "机械键盘",
+        activeNav: "products",
+        product: getProductById("sku-1001"),
+        related: listProducts().filter((p) => p.id !== "sku-1001").slice(0, 2),
+      },
+      expect: "机械键盘",
+    },
+    {
+      name: "form-demo",
+      file: "pages/form-demo.njk",
+      ctx: {
+        title: "表单",
+        activeNav: "demo",
+        queryEcho: "ok",
+        posted: null,
+      },
+      expect: "q",
+    },
+  ];
+
+  for (const s of samples) {
+    const html = env.render(s.file, s.ctx);
+    assert.ok(html.includes(s.expect), `模板 ${s.name} 渲染结果应包含: ${s.expect}`);
+  }
+};
+
+const fetchText = (port, pathname) =>
+  new Promise((resolve, reject) => {
+    const req = http.request(
+      { hostname: "127.0.0.1", port, path: pathname, method: "GET" },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+      },
+    );
+
+    req.on("error", reject);
+    req.end();
+  });
+
+const integrationCheck = async () => {
+  const { createApp } = await import("../src/server-app.js");
+  const app = createApp({ isDev: true, watch: false, noCache: true });
+  const server = http.createServer(app);
+
+  await new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : null;
+  assert.ok(port, "应能获取临时端口");
+
+  try {
+    const home = await fetchText(port, "/");
+    assert.ok(home.includes("服务端渲染"), "GET / 应返回 SSR HTML");
+
+    const products = await fetchText(port, "/products");
+    assert.ok(products.includes("机械键盘"), "GET /products 应包含商品名");
+
+    const missing = await fetchText(port, "/products/not-exists");
+    assert.ok(missing.includes("商品不存在") || missing.includes("404"), "缺失商品应 404 页");
+
+    const bff = await fetchText(port, "/bff/products");
+    assert.ok(bff.includes("sku-1001"), "BFF JSON 应包含商品 id");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+};
+
+const main = async () => {
+  compileTemplates();
+  assert.ok(getProductById("missing") === null);
+  await integrationCheck();
+  console.log("self-check: OK");
+};
+
+main().catch((err) => {
+  console.error("self-check: FAILED", err);
+  process.exitCode = 1;
+});
