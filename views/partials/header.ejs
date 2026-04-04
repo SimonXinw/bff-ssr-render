@@ -8,7 +8,7 @@
       <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'guide') ? ' is_active' : '' %>" href="/guide">入门引导</a>
       <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'home') ? ' is_active' : '' %>" href="/">首页</a>
       <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'products') ? ' is_active' : '' %>" href="/products">商品</a>
-      <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'about') ? ' is_active' : '' %>" href="/about">关于</a>
+      <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'about') ? ' is_active' : '' %>" href="/about?template_studio=1">关于</a>
       <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'demo') ? ' is_active' : '' %>" href="/demo/form">表单演示</a>
       <% if (typeof templateStudioEnabled !== 'undefined' && templateStudioEnabled) { %>
       <a class="nav_link<%= (typeof activeNav !== 'undefined' && activeNav === 'admin_templates') ? ' is_active' : '' %>" href="/admin/templates">模板工作室</a>

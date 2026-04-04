@@ -81,14 +81,35 @@ const compileTemplates = async () => {
   }
 };
 
-const fetchText = (port, pathname) =>
+const fetchText = (port, pathname, headers = {}) =>
   new Promise((resolve, reject) => {
     const req = http.request(
-      { hostname: "127.0.0.1", port, path: pathname, method: "GET" },
+      { hostname: "127.0.0.1", port, path: pathname, method: "GET", headers },
       (res) => {
         const chunks = [];
         res.on("data", (c) => chunks.push(c));
         res.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+      },
+    );
+
+    req.on("error", reject);
+    req.end();
+  });
+
+const fetchResponse = (port, pathname, headers = {}) =>
+  new Promise((resolve, reject) => {
+    const req = http.request(
+      { hostname: "127.0.0.1", port, path: pathname, method: "GET", headers },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({
+            statusCode: res.statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
       },
     );
 
@@ -140,6 +161,61 @@ const integrationCheck = async () => {
       typeof storeMeta.writeAllowed === "boolean",
       "GET /api/data/store/meta 应含 writeAllowed",
     );
+
+    const prodApp = createApp({
+      isDev: false,
+      noCache: true,
+    });
+    const prodServer = http.createServer(prodApp);
+    await new Promise((resolve) => {
+      prodServer.listen(0, "127.0.0.1", resolve);
+    });
+    const prodAddress = prodServer.address();
+    const prodPort =
+      typeof prodAddress === "object" && prodAddress ? prodAddress.port : null;
+    assert.ok(prodPort, "应能获取生产模拟端口");
+
+    try {
+      const admin404 = await fetchResponse(prodPort, "/admin/templates");
+      assert.ok(
+        admin404.statusCode === 404,
+        "生产模拟且无 Cookie 时 GET /admin/templates 应 404",
+      );
+
+      const aboutOptIn = await fetchResponse(
+        prodPort,
+        "/about?template_studio=1",
+      );
+      assert.ok(aboutOptIn.statusCode === 200, "GET /about?template_studio=1 应 200");
+      assert.ok(
+        aboutOptIn.body.includes("模板工作室"),
+        "关于页应展示管理端相关文案或导航",
+      );
+      const setCookie = aboutOptIn.headers["set-cookie"];
+      const cookieHeader = Array.isArray(setCookie)
+        ? setCookie.map((c) => c.split(";")[0]).join("; ")
+        : setCookie
+          ? setCookie.split(";")[0]
+          : "";
+      assert.ok(
+        cookieHeader.includes("bff_template_studio="),
+        "关于页带 template_studio=1 时应下发开启管理端 Cookie",
+      );
+
+      const admin200 = await fetchResponse(prodPort, "/admin/templates", {
+        Cookie: cookieHeader,
+      });
+      assert.ok(
+        admin200.statusCode === 200,
+        "携带 opt-in Cookie 后 GET /admin/templates 应 200",
+      );
+      assert.ok(
+        admin200.body.includes("studio") || admin200.body.includes("模板"),
+        "管理端页应返回工作室 HTML",
+      );
+    } finally {
+      await new Promise((resolve) => prodServer.close(resolve));
+    }
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
