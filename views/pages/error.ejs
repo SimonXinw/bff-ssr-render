@@ -1,0 +1,7 @@
+<section class="section">
+  <div class="container">
+    <h1 class="page_title"><%= (typeof statusCode !== "undefined" && statusCode != null) ? statusCode : 500 %> — <%= (typeof title !== "undefined" && title) ? title : "错误" %></h1>
+    <p class="lead"><%= (typeof message !== "undefined" && message) ? message : "发生未知错误。" %></p>
+    <p><a class="button" href="/">返回首页</a></p>
+  </div>
+</section>

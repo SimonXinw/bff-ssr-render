@@ -1,0 +1,27 @@
+<%- include("../partials/banners") %>
+
+<section class="section section_tight">
+  <div class="container">
+    <h1 class="page_title">商品列表</h1>
+    <p class="muted"><% if (items.length) { %>共 <%= items.length %> 件商品<% } else { %>暂无商品<% } %></p>
+
+    <ul class="product_list">
+      <% items.forEach((p) => { %>
+      <li class="product_row">
+        <div>
+          <a class="product_name" href="/products/<%= p.id %>"><%= p.name %></a>
+          <p class="muted small"><%= p.summary %></p>
+          <p class="tag_row">
+            <% (p.tags || []).forEach((t) => { %>
+            <span class="tag"><%= t %></span>
+            <% }); %>
+          </p>
+        </div>
+        <div class="product_meta">
+          <span class="product_price"><%= currency(p.price) %></span>
+        </div>
+      </li>
+      <% }); %>
+    </ul>
+  </div>
+</section>

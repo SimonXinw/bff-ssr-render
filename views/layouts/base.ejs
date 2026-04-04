@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ title | default("BFF SSR 学习站") }} · BFF SSR</title>
+  <title><%= (typeof title !== "undefined" && title) ? title : "BFF SSR 学习站" %> · BFF SSR</title>
   <link rel="stylesheet" href="/css/main.css">
 </head>
 <body class="site">
-  {% include "partials/header.njk" %}
+  <%- include("../partials/header") %>
 
   <main class="main" id="main">
-    {% block body %}{% endblock %}
+    <%- body %>
   </main>
 
-  {% include "partials/footer.njk" %}
+  <%- include("../partials/footer") %>
   <script src="/js/main.js" defer></script>
 </body>
 </html>

@@ -1,21 +1,18 @@
-{% extends "layouts/base.njk" %}
-
-{% block body %}
 <section class="section">
   <div class="container">
     <h1 class="page_title">表单演示</h1>
     <p class="muted">演示 POST 后再次 SSR 渲染：模板里使用条件分支展示提交结果。</p>
 
-    {% if posted %}
+    <% if (posted) { %>
     <div class="notice notice_ok" role="status">
       <p>已收到留言（服务端渲染回显，非 SPA）：</p>
       <ul>
-        <li><strong>姓名</strong>：{{ posted.name | default("(空)") }}</li>
-        <li><strong>内容</strong>：{{ posted.message | default("(空)") }}</li>
+        <li><strong>姓名</strong>：<%= posted.name != null && String(posted.name).trim() !== "" ? posted.name : "(空)" %></li>
+        <li><strong>内容</strong>：<%= posted.message != null && String(posted.message).trim() !== "" ? posted.message : "(空)" %></li>
       </ul>
       <p><a href="/demo/form">再填一次</a></p>
     </div>
-    {% endif %}
+    <% } %>
 
     <form class="form" method="post" action="/demo/form">
       <label class="field">
@@ -33,9 +30,8 @@
 
     <h2 class="section_title">GET 查询参数</h2>
     <p class="muted">访问 <a href="/demo/form?q=hello">/demo/form?q=hello</a> 可在服务端读取 <code>req.query</code> 并注入模板。</p>
-    {% if queryEcho %}
-    <p class="notice">当前 <code>q</code> = <strong>{{ queryEcho }}</strong></p>
-    {% endif %}
+    <% if (queryEcho) { %>
+    <p class="notice">当前 <code>q</code> = <strong><%= queryEcho %></strong></p>
+    <% } %>
   </div>
 </section>
-{% endblock %}

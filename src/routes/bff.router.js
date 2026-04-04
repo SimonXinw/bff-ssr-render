@@ -4,7 +4,10 @@ import { listProducts, getProductById } from "../services/catalog.js";
 import { getActiveBanners } from "../services/promotions.js";
 
 /**
- * BFF 层：聚合多个下游数据，供页面或客户端消费
+ * BFF（Backend for Frontend）JSON 路由
+ * 挂载前缀：/bff
+ *
+ * 与 SSR 页面共用 services/，演示「页面聚合」与「接口聚合」可复用同一套数据层。
  */
 export const createBffRouter = () => {
   const router = Router();

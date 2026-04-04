@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>模板工作室 · BFF SSR</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .studio_page { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #0d1117; color: #e6edf3; overflow: visible; }
+    .studio_toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+      padding: 0.65rem 1rem; border-bottom: 1px solid #30363d; background: #161b22;
+      overflow: visible;
+      position: relative;
+      z-index: 20;
+    }
+    .studio_toolbar .grow { flex: 1; min-width: 8rem; overflow: visible; }
+    .studio_toolbar label { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: #8b949e; overflow: visible; }
+    .tpl_picker { position: relative; flex: 1; min-width: 10rem; max-width: 22rem; }
+    .tpl_trigger {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px;
+      padding: 0.4rem 0.65rem; font-size: 0.875rem; cursor: pointer; text-align: left;
+    }
+    .tpl_trigger:hover { border-color: #8b949e; }
+    .tpl_trigger::after { content: "▾"; opacity: 0.7; font-size: 0.75rem; }
+    .tpl_menu_portal {
+      position: fixed; z-index: 2147483646; margin: 0; padding: 0.35rem 0; padding-left: 0;
+      background: #161b22; border: 1px solid #30363d; border-radius: 8px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55); list-style: none;
+      max-height: min(70vh, 480px); overflow-x: hidden; overflow-y: auto;
+    }
+    .tpl_menu_group {
+      display: block; list-style: none;
+      padding: 0.4rem 0.85rem 0.15rem; font-size: 0.65rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em; color: #8b949e; pointer-events: none;
+    }
+    .tpl_menu_item {
+      display: block; width: 100%; border: none; background: transparent; color: #e6edf3;
+      padding: 0.5rem 0.9rem; font-size: 0.875rem; text-align: left; cursor: pointer;
+    }
+    .tpl_menu_item:hover, .tpl_menu_item:focus { background: #21262d; outline: none; }
+    .tpl_menu_item.is_current { background: #1f3d2f; color: #3fb950; }
+    .studio_btn {
+      border: 1px solid #30363d; background: #21262d; color: #e6edf3; border-radius: 6px; padding: 0.4rem 0.75rem; font-size: 0.875rem; cursor: pointer;
+    }
+    .studio_btn:hover { background: #30363d; }
+    .studio_btn_primary { background: #238636; border-color: #238636; }
+    .studio_btn_primary:hover { background: #2ea043; }
+    .studio_btn_danger { border-color: #da3633; color: #f85149; background: transparent; }
+    .studio_split { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; overflow: visible; }
+    @media (max-width: 960px) { .studio_split { grid-template-columns: 1fr; } }
+    .studio_editor_col, .studio_preview_col { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #30363d; position: relative; z-index: 1; }
+    .studio_preview_col { border-right: none; }
+    @media (max-width: 960px) { .studio_editor_col { border-right: none; border-bottom: 1px solid #30363d; } }
+    .studio_subbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.4rem 0.75rem; background: #161b22; border-bottom: 1px solid #30363d; font-size: 0.8125rem; color: #8b949e; }
+    /* Monaco：fixedOverflowWidgets + overflowWidgetsDomNode（见 studio-app.js） */
+    #editor_mount { flex: 1; min-height: 280px; position: relative; }
+    .studio_preview_wrap {
+      flex: 1; min-height: 280px; overflow: auto; background: #010409; padding: 0.75rem;
+      --studio-zoom: 1;
+    }
+    .studio_preview_inner {
+      transform: scale(var(--studio-zoom)); transform-origin: top left;
+      width: calc(100% / var(--studio-zoom)); min-height: 400px;
+    }
+    .studio_preview_inner iframe { width: 100%; min-height: 520px; border: 1px solid #30363d; border-radius: 8px; background: #fff; }
+    .studio_preview_col.is_fullscreen { position: fixed; inset: 0; z-index: 50; background: #0d1117; }
+    .studio_preview_col.is_fullscreen .studio_preview_wrap { flex: 1; }
+    .studio_status { font-size: 0.8125rem; color: #8b949e; max-width: 36rem; }
+    .studio_status.err { color: #f85149; }
+    .studio_hint { font-size: 0.75rem; color: #484f58; margin-left: auto; }
+  </style>
+</head>
+<body class="studio_page">
+  <header class="studio_toolbar">
+    <strong>模板工作室</strong>
+    <a class="studio_btn" href="/admin/datasource">数据源 JSON</a>
+    <label class="grow tpl_picker_wrap">
+      当前文件
+      <div class="tpl_picker" id="tpl_picker">
+        <button type="button" class="tpl_trigger" id="tpl_trigger" aria-haspopup="listbox" aria-expanded="false" aria-label="选择模板">
+          准备中…
+        </button>
+      </div>
+    </label>
+    <button type="button" class="studio_btn studio_btn_primary" id="btn_save_draft">保存草稿（浏览器）</button>
+    <button type="button" class="studio_btn" id="btn_reload_disk">从磁盘重新加载</button>
+    <button type="button" class="studio_btn studio_btn_primary" id="btn_publish" hidden>发布到 views</button>
+    <span class="studio_status" id="status_line" aria-live="polite"></span>
+  </header>
+  <div class="studio_split">
+    <div class="studio_editor_col">
+      <div class="studio_subbar">
+        <span>编辑器（Monaco）</span>
+        <span class="studio_hint">草稿在 IndexedDB（public/admin/js/idb-draft-store.js），与磁盘独立。</span>
+      </div>
+      <div id="editor_mount"></div>
+    </div>
+    <div class="studio_preview_col" id="preview_col">
+      <div class="studio_subbar">
+        <span>预览</span>
+        <button type="button" class="studio_btn" data-zoom="0.75">75%</button>
+        <button type="button" class="studio_btn" data-zoom="1">100%</button>
+        <button type="button" class="studio_btn" data-zoom="1.25">125%</button>
+        <button type="button" class="studio_btn" id="btn_refresh_preview">刷新预览</button>
+        <button type="button" class="studio_btn" id="btn_fullscreen_preview">预览全屏</button>
+      </div>
+      <div class="studio_preview_wrap" id="preview_wrap">
+        <div class="studio_preview_inner">
+          <iframe id="preview_iframe" title="模板预览"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/admin/js/studio-app.js"></script>
+</body>
+</html>

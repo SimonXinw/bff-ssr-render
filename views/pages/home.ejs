@@ -1,15 +1,13 @@
-{% extends "layouts/base.njk" %}
-
-{% block body %}
-{% include "partials/banners.njk" %}
+<%- include("../partials/banners") %>
 
 <section class="hero">
   <div class="container">
     <h1 class="hero_title">服务端渲染 + 模板引擎</h1>
     <p class="hero_lead">
-      使用 <strong>Nunjucks</strong>（Mozilla）：布局继承、include、条件与循环、自定义过滤器，语法风格与 Liquid 相近。
+      使用 <strong>EJS</strong>：通过布局（express-ejs-layouts）、<code>include</code>、条件与循环、以及服务端注册的辅助函数拼装 HTML。
     </p>
     <div class="hero_actions">
+      <a class="button" href="/guide">入门引导</a>
       <a class="button" href="/products">浏览商品</a>
       <a class="button button_ghost" href="/bff/products" target="_blank" rel="noopener">查看 BFF JSON</a>
     </div>
@@ -21,21 +19,22 @@
     <h2 class="section_title">精选商品</h2>
     <p class="muted">数据由服务端聚合后传入模板（模拟 BFF 为页面组装视图模型）。</p>
     <div class="card_grid">
-      {% for p in featured %}
+      <% if (featured && featured.length) { %>
+      <% featured.forEach((p) => { %>
       <article class="card">
-        <h3 class="card_title"><a href="/products/{{ p.id }}">{{ p.name }}</a></h3>
-        <p class="card_price">{{ p.price | currency }}</p>
-        <p class="muted small">{{ p.summary | truncateWords(12) }}</p>
+        <h3 class="card_title"><a href="/products/<%= p.id %>"><%= p.name %></a></h3>
+        <p class="card_price"><%= currency(p.price) %></p>
+        <p class="muted small"><%= truncateWords(p.summary, 12) %></p>
         <p class="tag_row">
-          {% for t in p.tags %}
-          <span class="tag">{{ t }}</span>
-          {% endfor %}
+          <% (p.tags || []).forEach((t) => { %>
+          <span class="tag"><%= t %></span>
+          <% }); %>
         </p>
       </article>
-      {% else %}
+      <% }); %>
+      <% } else { %>
       <p>暂无精选商品。</p>
-      {% endfor %}
+      <% } %>
     </div>
   </div>
 </section>
-{% endblock %}

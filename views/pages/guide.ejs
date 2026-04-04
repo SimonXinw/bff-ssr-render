@@ -1,0 +1,72 @@
+<section class="section">
+  <div class="container prose">
+    <h1 class="page_title">入门引导</h1>
+    <p class="lead">本页即 <code>/guide</code>，与仓库根目录 <strong>README.md</strong> 同步维护：<strong>环境变量、路由表、部署要点</strong>以 README 为准；此处便于在运行中的站点内直接阅读。</p>
+
+    <h2 class="section_title">1. 项目是什么</h2>
+    <ul>
+      <li><strong>SSR</strong>：Node 端用 EJS 拼 HTML 再返回，首屏不依赖浏览器再打一轮接口。</li>
+      <li><strong>BFF</strong>：<code>/bff/*</code> 返回 JSON，演示「给前端用的聚合接口」；当前与 SSR 共用 <code>src/services/</code>，便于对照。</li>
+      <li><strong>EJS</strong>：模板在 <code>views/</code>；<code>express-ejs-layouts</code> 把页面正文注入布局 <code>&lt;%- body %&gt;</code>；片段用 <code>include</code>。</li>
+      <li><strong>模板工作室</strong>（开发默认开）：<code>/admin/templates</code>，浏览器编辑 + 服务端预览（详见下文）。</li>
+    </ul>
+
+    <h2 class="section_title">2. 本机命令</h2>
+    <p>需先 <code>pnpm install</code>。常用：</p>
+    <ul>
+      <li><code>pnpm start</code> → <code>node src/server.js</code></li>
+      <li><code>pnpm run dev</code> → <code>node --watch src/server.js</code></li>
+      <li><code>pnpm run check</code> → 模板编译 + 内存 HTTP 自检</li>
+    </ul>
+    <p class="muted">默认端口 <code>3000</code>；生产/云平台用环境变量 <code>PORT</code>。</p>
+
+    <h2 class="section_title">3. 环境变量（与 README 一致）</h2>
+    <ul>
+      <li><code>PORT</code>：HTTP 端口。</li>
+      <li><code>NODE_ENV=production</code>：视图缓存、错误页脱敏。</li>
+      <li><code>TEMPLATE_STUDIO=1</code>：在生产也挂载工作室（<code>/admin/*</code>、<code>/api/templates/*</code>）。</li>
+      <li><code>ALLOW_TEMPLATE_PUBLISH=1</code>：允许工作室写回 <code>views/</code>（慎用）。</li>
+      <li><code>ALLOW_DATA_STORE_WRITE=1</code>：生产环境允许通过 API 写回 <code>data/*.json</code>；开发模式默认可写。</li>
+    </ul>
+
+    <h2 class="section_title">4. 建议浏览顺序</h2>
+    <ol>
+      <li>你已在本页；可选再看 <a href="/about">关于</a>。</li>
+      <li><a href="/">首页</a>：横幅、精选商品、链到 BFF。</li>
+      <li><a href="/products">商品列表</a> → 进入某一 <strong>详情</strong>。</li>
+      <li>新标签打开 <a href="/bff/products" target="_blank" rel="noopener"><code>GET /bff/products</code></a>，对比列表数据形态。</li>
+      <li><a href="/demo/form">表单演示</a>：<code>?q=</code> 与 POST，观察 SSR 回显。</li>
+      <li>（工作室开启时）<a href="/admin/templates"><code>/admin/templates</code></a> 模板工作室；<a href="/admin/datasource"><code>/admin/datasource</code></a> 编辑 <code>data/*.json</code> 并与右侧 SSR 预览联动。</li>
+    </ol>
+
+    <h2 class="section_title">5. 路由速查</h2>
+    <p><strong>SSR：</strong><code>/guide</code>、<code>/</code>、<code>/products</code>、<code>/products/:id</code>、<code>/about</code>、<code>/demo/form</code>。</p>
+    <p><strong>BFF：</strong><code>GET /bff/home</code>、<code>/bff/products</code>、<code>/bff/products/:id</code>。</p>
+    <p><strong>数据源（始终）：</strong><code>GET /api/data/store/meta</code>、<code>/api/data/store/products</code>、<code>/api/data/store/banners</code>；写回对应 <code>PUT</code> 在生产需 <code>ALLOW_DATA_STORE_WRITE=1</code>。磁盘文件：<code>data/products.json</code>、<code>data/banners.json</code>。</p>
+    <p><strong>工作室（开启时）：</strong><code>GET /admin/templates</code>、<code>GET /admin/datasource</code>；API <code>/api/templates/registry</code>、<code>…/source</code>、<code>POST …/preview</code>、<code>POST …/:id/publish</code>（发布需 <code>ALLOW_TEMPLATE_PUBLISH=1</code>）。</p>
+
+    <h2 class="section_title">6. 入口文件</h2>
+    <ul>
+      <li><code>src/app.js</code> — <code>createApp()</code>，不含 <code>listen</code>。</li>
+      <li><code>src/server.js</code> — <code>createApp()</code> + <code>listen(PORT)</code>。</li>
+    </ul>
+
+    <h2 class="section_title">7. 模板与数据源</h2>
+    <ul>
+      <li><strong>模板工作室：</strong><code>public/admin/studio.html</code> + <code>js/studio-app.js</code> 等；路由 <code>src/routes/admin/template.route.js</code>；API <code>src/routes/api/template-studio.router.js</code>。预览在服务端执行 EJS。</li>
+      <li><strong>数据源页：</strong><code>public/admin/datasource.html</code> + <code>js/datasource-app.js</code>；路由 <code>src/routes/admin/datasource.route.js</code>；HTTP <code>src/routes/api/data-store.router.js</code>；读写实现 <code>src/data-store/json-files.js</code>、校验 <code>validate.js</code>。</li>
+      <li>业务层 <code>catalog</code> / <code>promotions</code> 只读 JSON，实现模板与展示数据分离；勿对公网暴露未鉴权的管理端。</li>
+    </ul>
+
+    <h2 class="section_title">8. 部署</h2>
+    <p>根目录 <code>Dockerfile</code>（Node 22 + pnpm），<code>CMD node src/server.js</code>。Railway 等平台注入 <code>PORT</code> 即可。完整说明见 README。</p>
+
+    <h2 class="section_title">9. 代码地图</h2>
+    <ul>
+      <li><code>src/routes/README.md</code> — 路由命名与挂载约定。</li>
+      <li><code>src/routes/pages/*.route.js</code> — 各 SSR 页。</li>
+      <li><code>src/routes/bff.router.js</code> — BFF JSON。</li>
+      <li><code>src/ejs-helpers.js</code> — <code>currency</code>、<code>truncateWords</code> 等 <code>app.locals</code>。</li>
+    </ul>
+  </div>
+</section>

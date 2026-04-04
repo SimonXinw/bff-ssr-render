@@ -2,9 +2,9 @@ import assert from "assert/strict";
 import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
-import nunjucks from "nunjucks";
+import ejs from "ejs";
 
-import { registerNunjucksFilters } from "../src/nunjucks-filters.js";
+import { currency, truncateWords } from "../src/ejs-helpers.js";
 import { listProducts, getProductById } from "../src/services/catalog.js";
 import { getActiveBanners } from "../src/services/promotions.js";
 
@@ -12,14 +12,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.join(__dirname, "..");
 const viewsDir = path.join(rootDir, "views");
 
-const compileTemplates = () => {
-  const env = nunjucks.configure(viewsDir, { autoescape: true, noCache: true });
-  registerNunjucksFilters(env);
+const renderPage = (relativePath, ctx) =>
+  new Promise((resolve, reject) => {
+    const filePath = path.join(viewsDir, relativePath);
+    const data = { ...ctx, currency, truncateWords };
 
+    ejs.renderFile(filePath, data, { root: viewsDir }, (err, str) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+
+      resolve(str);
+    });
+  });
+
+const compileTemplates = async () => {
   const samples = [
     {
       name: "home",
-      file: "pages/home.njk",
+      file: "pages/home.ejs",
       ctx: {
         title: "首页",
         activeNav: "home",
@@ -30,7 +42,7 @@ const compileTemplates = () => {
     },
     {
       name: "products",
-      file: "pages/products.njk",
+      file: "pages/products.ejs",
       ctx: {
         title: "商品列表",
         activeNav: "products",
@@ -41,7 +53,7 @@ const compileTemplates = () => {
     },
     {
       name: "product-detail",
-      file: "pages/product-detail.njk",
+      file: "pages/product-detail.ejs",
       ctx: {
         title: "机械键盘",
         activeNav: "products",
@@ -52,7 +64,7 @@ const compileTemplates = () => {
     },
     {
       name: "form-demo",
-      file: "pages/form-demo.njk",
+      file: "pages/form-demo.ejs",
       ctx: {
         title: "表单",
         activeNav: "demo",
@@ -64,7 +76,7 @@ const compileTemplates = () => {
   ];
 
   for (const s of samples) {
-    const html = env.render(s.file, s.ctx);
+    const html = await renderPage(s.file, s.ctx);
     assert.ok(html.includes(s.expect), `模板 ${s.name} 渲染结果应包含: ${s.expect}`);
   }
 };
@@ -85,8 +97,8 @@ const fetchText = (port, pathname) =>
   });
 
 const integrationCheck = async () => {
-  const { createApp } = await import("../src/server-app.js");
-  const app = createApp({ isDev: true, watch: false, noCache: true });
+  const { createApp } = await import("../src/app.js");
+  const app = createApp({ isDev: true, noCache: true });
   const server = http.createServer(app);
 
   await new Promise((resolve) => {
@@ -98,6 +110,10 @@ const integrationCheck = async () => {
   assert.ok(port, "应能获取临时端口");
 
   try {
+    const guide = await fetchText(port, "/guide");
+    assert.ok(guide.includes("入门引导"), "GET /guide 应返回引导页");
+    assert.ok(guide.includes("README"), "GET /guide 应包含与 README 同步的说明");
+
     const home = await fetchText(port, "/");
     assert.ok(home.includes("服务端渲染"), "GET / 应返回 SSR HTML");
 
@@ -109,13 +125,28 @@ const integrationCheck = async () => {
 
     const bff = await fetchText(port, "/bff/products");
     assert.ok(bff.includes("sku-1001"), "BFF JSON 应包含商品 id");
+
+    const storeProductsRaw = await fetchText(port, "/api/data/store/products");
+    const storeProducts = JSON.parse(storeProductsRaw);
+    assert.ok(Array.isArray(storeProducts), "GET /api/data/store/products 应为 JSON 数组");
+    assert.ok(
+      storeProducts.some((p) => p && p.id === "sku-1001"),
+      "数据源应包含 sku-1001（与 data/products.json 一致）",
+    );
+
+    const storeMetaRaw = await fetchText(port, "/api/data/store/meta");
+    const storeMeta = JSON.parse(storeMetaRaw);
+    assert.ok(
+      typeof storeMeta.writeAllowed === "boolean",
+      "GET /api/data/store/meta 应含 writeAllowed",
+    );
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
 };
 
 const main = async () => {
-  compileTemplates();
+  await compileTemplates();
   assert.ok(getProductById("missing") === null);
   await integrationCheck();
   console.log("self-check: OK");

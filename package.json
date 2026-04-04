@@ -2,7 +2,7 @@
   "name": "bff-ssr-render",
   "version": "1.0.0",
   "private": true,
-  "description": "学习用 BFF + SSR + Nunjucks 模板渲染示例",
+  "description": "学习用 BFF + SSR + EJS 模板渲染示例",
   "type": "module",
   "scripts": {
     "start": "node src/server.js",
@@ -14,8 +14,8 @@
     "pnpm": ">=10.9.0"
   },
   "dependencies": {
-    "chokidar": "^3.6.0",
+    "ejs": "^3.1.10",
     "express": "^4.21.2",
-    "nunjucks": "^3.2.4"
+    "express-ejs-layouts": "^2.5.1"
   }
 }

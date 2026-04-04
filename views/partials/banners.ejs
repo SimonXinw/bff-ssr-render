@@ -1,13 +1,13 @@
-{% if banners and banners.length %}
+<% if (banners && banners.length) { %>
 <section class="banners" aria-label="活动提示">
   <div class="container">
     <ul class="banner_list">
-      {% for b in banners %}
+      <% banners.forEach((b) => { %>
       <li class="banner_item">
-        <a class="banner_link" href="{{ b.href }}">{{ b.text }}</a>
+        <a class="banner_link" href="<%= b.href %>"><%= b.text %></a>
       </li>
-      {% endfor %}
+      <% }); %>
     </ul>
   </div>
 </section>
-{% endif %}
+<% } %>

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数据源 · BFF SSR</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <style>
+    .ds_page { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #0d1117; color: #e6edf3; }
+    .ds_toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem;
+      padding: 0.65rem 1rem; border-bottom: 1px solid #30363d; background: #161b22;
+    }
+    .ds_btn {
+      border: 1px solid #30363d; background: #21262d; color: #e6edf3; border-radius: 6px; padding: 0.4rem 0.75rem;
+      font-size: 0.875rem; cursor: pointer; text-decoration: none; display: inline-block;
+    }
+    .ds_btn:hover { background: #30363d; color: #e6edf3; }
+    .ds_btn_primary { background: #238636; border-color: #238636; }
+    .ds_btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .ds_split { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+    @media (max-width: 1100px) { .ds_split { grid-template-columns: 1fr; } }
+    .ds_col { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid #30363d; }
+    .ds_col:last-child { border-right: none; }
+    .ds_subbar { padding: 0.4rem 0.75rem; background: #161b22; border-bottom: 1px solid #30363d; font-size: 0.8125rem; color: #8b949e; }
+    .ds_editor_pair { flex: 1; display: grid; grid-template-rows: 1fr 1fr; min-height: 360px; }
+    .ds_block { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid #30363d; }
+    .ds_block:last-child { border-bottom: none; }
+    .ds_block h3 { margin: 0; padding: 0.35rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #8b949e; }
+    .ds_ta {
+      flex: 1; min-height: 140px; margin: 0; padding: 0.65rem; border: none; resize: vertical;
+      background: #010409; color: #e6edf3; font-family: ui-monospace, monospace; font-size: 12px; line-height: 1.45;
+    }
+    .ds_preview_stack { flex: 1; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; background: #010409; overflow: auto; }
+    .ds_preview_frame { flex: 1; min-height: 200px; border: 1px solid #30363d; border-radius: 8px; background: #fff; }
+    .ds_status { font-size: 0.8125rem; color: #8b949e; flex: 1; }
+    .ds_status.err { color: #f85149; }
+  </style>
+</head>
+<body class="ds_page">
+  <header class="ds_toolbar">
+    <strong>数据源</strong>
+    <span class="ds_status" id="ds_status" aria-live="polite"></span>
+    <button type="button" class="ds_btn" id="btn_reload">从服务端重新加载</button>
+    <button type="button" class="ds_btn ds_btn_primary" id="btn_save_products">保存 products.json</button>
+    <button type="button" class="ds_btn ds_btn_primary" id="btn_save_banners">保存 banners.json</button>
+    <button type="button" class="ds_btn" id="btn_refresh_preview">刷新右侧预览</button>
+    <a class="ds_btn" href="/admin/templates">模板工作室</a>
+    <a class="ds_btn" href="/guide">入门引导</a>
+  </header>
+  <div class="ds_split">
+    <div class="ds_col">
+      <div class="ds_subbar">左侧：编辑 <code>data/products.json</code> 与 <code>data/banners.json</code>（合法 JSON 数组）。有写权限时<strong>停手约 0.5s 自动保存</strong>并刷新右侧预览；亦可点按钮立即保存。SSR / BFF / 模板预览均读同一文件。</div>
+      <div class="ds_editor_pair">
+        <div class="ds_block">
+          <h3>products.json</h3>
+          <textarea class="ds_ta" id="ta_products" aria-label="products.json"></textarea>
+        </div>
+        <div class="ds_block">
+          <h3>banners.json</h3>
+          <textarea class="ds_ta" id="ta_banners" aria-label="banners.json"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="ds_col">
+      <div class="ds_subbar">右侧：页面预览（保存后拉取最新 HTML，仅替换各 iframe 内 <code>#main</code>，减少整页重载）</div>
+      <div class="ds_preview_stack">
+        <iframe class="ds_preview_frame" id="if_products" title="商品列表预览" src="/products"></iframe>
+        <iframe class="ds_preview_frame" id="if_home" title="首页预览" src="/"></iframe>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/admin/js/datasource-app.js"></script>
+</body>
+</html>
